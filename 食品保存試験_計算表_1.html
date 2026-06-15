@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食品保存試験　保存開始日時　計算表</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #1a2336; --ink-light: #4a5568; --ink-muted: #8899aa;
+    --bg: #f4f7fb; --surface: #ffffff; --border: #dde3ed;
+    --accent: #2563eb; --accent-light: #eff6ff; --accent-mid: #bfdbfe;
+    --green: #16a34a; --green-light: #f0fdf4; --green-mid: #bbf7d0;
+    --amber: #d97706; --amber-light: #fffbeb;
+    --red: #dc2626; --red-light: #fef2f2; --red-mid: #fecaca;
+    --mono: 'IBM Plex Mono', monospace; --sans: 'Noto Sans JP', sans-serif;
+  }
+  body { font-family: var(--sans); background: var(--bg); color: var(--ink); min-height: 100vh; padding: 32px 16px 64px; }
+
+  .page-header { max-width: 980px; margin: 0 auto 28px; display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+  .page-header h1 { font-size: 20px; font-weight: 700; letter-spacing: .04em; }
+  .page-header span { font-size: 12px; color: var(--ink-muted); font-family: var(--mono); }
+
+  .layout { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 330px 1fr; gap: 20px; align-items: start; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-head { background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .1em; padding: 10px 16px; text-transform: uppercase; }
+  .panel-body { padding: 20px; }
+
+  /* ── Date input tabs ── */
+  .date-tabs { display: flex; gap: 0; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .date-tab { flex: 1; padding: 8px 0; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; background: var(--bg); color: var(--ink-muted); border: none; transition: background .15s, color .15s; letter-spacing: .03em; }
+  .date-tab.active { background: var(--accent); color: #fff; }
+  .date-tab:first-child { border-right: 1px solid var(--border); }
+
+  /* ── Text input mode ── */
+  .text-input-mode { display: none; }
+  .text-input-mode.visible { display: block; }
+  .date-text-wrap { position: relative; }
+  .date-text-input {
+    width: 100%; height: 44px; padding: 0 40px 0 12px;
+    border: 2px solid var(--accent-mid); border-radius: 8px;
+    font-size: 17px; font-family: var(--mono); font-weight: 600; color: var(--accent);
+    background: var(--accent-light); outline: none; transition: border-color .15s;
+    letter-spacing: .06em;
+  }
+  .date-text-input:focus { border-color: var(--accent); }
+  .date-text-input.error { border-color: var(--red); background: var(--red-light); color: var(--red); }
+  .date-text-input.ok { border-color: var(--green); background: var(--green-light); color: var(--green); }
+  .date-text-hint { font-size: 11px; color: var(--ink-muted); margin-top: 5px; font-family: var(--mono); }
+  .date-text-error { font-size: 11px; color: var(--red); margin-top: 5px; display: none; }
+  .date-text-error.visible { display: block; }
+
+  /* ── Calendar mode ── */
+  .cal-mode { display: none; }
+  .cal-mode.visible { display: block; }
+
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav button { width: 30px; height: 30px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--ink); transition: background .15s; }
+  .cal-nav button:hover { background: var(--accent-light); border-color: var(--accent-mid); }
+  .cal-nav-center { display: flex; align-items: center; gap: 6px; }
+  .cal-year-btn { font-size: 15px; font-weight: 700; background: none; border: none; cursor: pointer; color: var(--ink); padding: 2px 6px; border-radius: 4px; transition: background .12s; }
+  .cal-year-btn:hover { background: var(--accent-light); color: var(--accent); }
+  .cal-month-label { font-size: 15px; font-weight: 700; }
+
+  /* Year picker */
+  .year-picker { display: none; flex-wrap: wrap; gap: 4px; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+  .year-picker.visible { display: flex; }
+  .year-btn { padding: 5px 8px; font-size: 12px; font-family: var(--mono); font-weight: 600; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; color: var(--ink-light); transition: background .12s; }
+  .year-btn:hover { background: var(--accent-light); border-color: var(--accent-mid); color: var(--accent); }
+  .year-btn.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-dow { font-size: 10px; font-weight: 700; text-align: center; color: var(--ink-muted); padding: 4px 0; letter-spacing: .06em; }
+  .cal-dow.sun { color: #dc2626; } .cal-dow.sat { color: #2563eb; }
+  .cal-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: var(--mono); border-radius: 6px; cursor: pointer; transition: background .12s, color .12s; color: var(--ink); border: 1px solid transparent; }
+  .cal-day:hover { background: var(--accent-light); border-color: var(--accent-mid); }
+  .cal-day.empty { cursor: default; } .cal-day.empty:hover { background: transparent; border-color: transparent; }
+  .cal-day.today { border-color: var(--accent-mid); color: var(--accent); font-weight: 700; }
+  .cal-day.selected { background: var(--accent); color: #fff !important; font-weight: 700; border-color: var(--accent); }
+  .cal-day.sun { color: #dc2626; } .cal-day.sat { color: #2563eb; }
+
+  /* ── Hours ── */
+  .hours-row { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .field-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 8px; }
+  .hours-input-wrap { display: flex; gap: 8px; align-items: center; }
+  .hours-input-wrap input { flex: 1; height: 44px; border: 2px solid var(--accent-mid); border-radius: 8px; font-size: 20px; font-family: var(--mono); font-weight: 600; color: var(--accent); text-align: center; outline: none; background: var(--accent-light); transition: border-color .15s; }
+  .hours-input-wrap input:focus { border-color: var(--accent); }
+  .hours-unit { font-size: 13px; color: var(--ink-muted); font-weight: 500; white-space: nowrap; }
+  .quick-btns { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .quick-btn { padding: 4px 10px; font-size: 11px; font-family: var(--mono); background: var(--bg); border: 1px solid var(--border); border-radius: 20px; cursor: pointer; color: var(--ink-light); transition: background .12s, border-color .12s, color .12s; }
+  .quick-btn:hover { background: var(--accent-light); border-color: var(--accent-mid); color: var(--accent); }
+
+  /* ── Fixed time note ── */
+  .fixed-note { display: flex; align-items: center; gap: 8px; background: var(--amber-light); border: 1px solid #fde68a; border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 12px; color: var(--amber); font-weight: 500; }
+
+  /* ── Result ── */
+  .result-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .result-date-big { background: var(--green-light); border: 2px solid var(--green-mid); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; }
+  .result-date-big .label { font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--green); text-transform: uppercase; margin-bottom: 6px; }
+  .result-date-big .date-val { font-size: 20px; font-family: var(--mono); font-weight: 600; color: var(--green); line-height: 1.3; }
+  .result-date-big .time-val { font-size: 28px; font-family: var(--mono); font-weight: 600; color: var(--green); margin-top: 2px; }
+  .result-confirm { font-size: 11px; color: var(--ink-muted); font-family: var(--mono); line-height: 1.6; }
+  .placeholder-msg { color: var(--ink-muted); font-size: 13px; font-style: italic; line-height: 1.6; }
+
+  /* ── Table panel ── */
+  .table-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .table-head-bar { background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  .table-head-bar .title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .table-head-bar .count { font-size: 10px; font-family: var(--mono); color: #94a3b8; }
+  .table-scroll { height: 660px; overflow-y: auto; overflow-x: hidden; }
+  .table-scroll::-webkit-scrollbar { width: 6px; }
+  .table-scroll::-webkit-scrollbar-track { background: var(--bg); }
+  .table-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead { position: sticky; top: 0; z-index: 10; }
+  thead th { background: #f1f5f9; border-bottom: 2px solid var(--border); padding: 8px 10px; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--ink-muted); text-transform: uppercase; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:hover { background: var(--accent-light); }
+  tbody tr.milestone { background: #fefce8; }
+  tbody tr.milestone:hover { background: #fef9c3; }
+  td { padding: 5px 10px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--ink-light); }
+  td.hours-cell { font-weight: 600; color: var(--ink); min-width: 52px; }
+  td.hours-cell .milestone-tag { display: inline-block; font-size: 9px; background: #fef08a; color: #92400e; border-radius: 3px; padding: 1px 4px; margin-left: 4px; font-family: var(--sans); font-weight: 700; }
+  td.start-date { font-weight: 500; color: var(--ink); min-width: 110px; }
+  td.start-time { font-weight: 700; color: var(--accent); min-width: 56px; }
+  td.days-cell { color: var(--ink-muted); font-size: 11px; }
+  .no-date-msg { padding: 60px 20px; text-align: center; color: var(--ink-muted); font-size: 14px; line-height: 2; }
+  @media print { body { background: white; padding: 0; } .layout { grid-template-columns: 1fr; } .table-scroll { height: auto; overflow: visible; } }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <h1>食品保存試験　保存開始日時　計算表</h1>
+  <span>取り出し時刻 固定 09:00</span>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT -->
+  <div class="panel">
+    <div class="panel-head">① 取り出し日を入力</div>
+    <div class="panel-body">
+
+      <!-- Tabs -->
+      <div class="date-tabs">
+        <button class="date-tab active" id="tab-cal" onclick="switchTab('cal')">📅 カレンダー</button>
+        <button class="date-tab" id="tab-text" onclick="switchTab('text')">⌨️ 日付を直接入力</button>
+      </div>
+
+      <!-- Calendar mode -->
+      <div class="cal-mode visible" id="cal-mode">
+        <div class="cal-nav">
+          <button id="prev-month">&#8249;</button>
+          <div class="cal-nav-center">
+            <button class="cal-year-btn" id="year-toggle-btn" onclick="toggleYearPicker()"></button>
+            <span class="cal-month-label" id="cal-month-label"></span>
+          </div>
+          <button id="next-month">&#8250;</button>
+        </div>
+        <div class="year-picker" id="year-picker"></div>
+        <div class="cal-grid" id="cal-grid">
+          <div class="cal-dow sun">日</div>
+          <div class="cal-dow">月</div>
+          <div class="cal-dow">火</div>
+          <div class="cal-dow">水</div>
+          <div class="cal-dow">木</div>
+          <div class="cal-dow sat">金</div>
+          <div class="cal-dow">土</div>
+        </div>
+      </div>
+
+      <!-- Text input mode -->
+      <div class="text-input-mode" id="text-mode">
+        <div class="date-text-wrap">
+          <input class="date-text-input" id="date-text-input" type="text" placeholder="2025/06/20" maxlength="10" oninput="onDateTextInput(this)">
+        </div>
+        <div class="date-text-hint">YYYY/MM/DD または YYYY-MM-DD 形式で入力</div>
+        <div class="date-text-error" id="date-text-error">日付の形式が正しくありません</div>
+      </div>
+
+      <!-- Hours -->
+      <div class="hours-row">
+        <div class="field-label">② 保存時間を入力</div>
+        <div class="hours-input-wrap">
+          <input type="number" id="hours-input" min="1" max="9999" placeholder="例: 2000">
+          <span class="hours-unit">時間</span>
+        </div>
+        <div class="quick-btns">
+          <button class="quick-btn" onclick="setHours(1)">1h</button>
+          <button class="quick-btn" onclick="setHours(24)">24h</button>
+          <button class="quick-btn" onclick="setHours(48)">48h</button>
+          <button class="quick-btn" onclick="setHours(72)">72h</button>
+          <button class="quick-btn" onclick="setHours(168)">168h</button>
+          <button class="quick-btn" onclick="setHours(500)">500h</button>
+          <button class="quick-btn" onclick="setHours(1000)">1000h</button>
+          <button class="quick-btn" onclick="setHours(2000)">2000h</button>
+        </div>
+      </div>
+
+      <div class="fixed-note">
+        <span>🕘</span>
+        <span>取り出し時刻は <strong>09:00 固定</strong> です</span>
+      </div>
+
+      <div class="result-block">
+        <div class="field-label">計算結果　保存開始日時</div>
+        <div id="result-display">
+          <p class="placeholder-msg">取り出し日と保存時間を入力すると<br>保存開始日時が表示されます</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="table-panel">
+    <div class="table-head-bar">
+      <span class="title">保存時間別　保存開始日時　一覧（1〜2000時間）</span>
+      <span class="count" id="table-status">取り出し日を選んでください</span>
+    </div>
+    <div class="table-scroll">
+      <div id="table-container" class="no-date-msg">
+        📅 取り出し日を入力すると<br>1〜2000時間の保存開始日時一覧が表示されます
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const PICKUP_HOUR = 9;
+let selectedDate = null;
+let viewYear, viewMonth;
+let yearPickerOpen = false;
+let currentTab = 'cal';
+
+const today = new Date();
+viewYear = today.getFullYear();
+viewMonth = today.getMonth();
+
+const MILESTONES = new Set([1,6,12,24,48,72,96,120,168,240,336,500,672,720,1000,1344,1500,2000]);
+const WEEKDAYS = ['日','月','火','水','木','金','土'];
+
+// ── Tab switch ──
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-cal').classList.toggle('active', tab === 'cal');
+  document.getElementById('tab-text').classList.toggle('active', tab === 'text');
+  document.getElementById('cal-mode').classList.toggle('visible', tab === 'cal');
+  document.getElementById('text-mode').classList.toggle('visible', tab === 'text');
+
+  if (tab === 'cal' && selectedDate) {
+    viewYear = selectedDate.getFullYear();
+    viewMonth = selectedDate.getMonth();
+    renderCalendar();
+  }
+  if (tab === 'text' && selectedDate) {
+    const inp = document.getElementById('date-text-input');
+    inp.value = fmtDateInput(selectedDate);
+    inp.className = 'date-text-input ok';
+  }
+}
+
+// ── Calendar ──
+function toggleYearPicker() {
+  yearPickerOpen = !yearPickerOpen;
+  const picker = document.getElementById('year-picker');
+  picker.classList.toggle('visible', yearPickerOpen);
+  if (yearPickerOpen) renderYearPicker();
+}
+
+function renderYearPicker() {
+  const picker = document.getElementById('year-picker');
+  picker.innerHTML = '';
+  const start = today.getFullYear() - 5;
+  for (let y = start; y <= start + 15; y++) {
+    const btn = document.createElement('button');
+    btn.className = 'year-btn' + (y === viewYear ? ' selected' : '');
+    btn.textContent = y;
+    btn.onclick = () => {
+      viewYear = y;
+      yearPickerOpen = false;
+      picker.classList.remove('visible');
+      renderCalendar();
+    };
+    picker.appendChild(btn);
+  }
+}
+
+function renderCalendar() {
+  document.getElementById('year-toggle-btn').textContent = `${viewYear}年`;
+  document.getElementById('cal-month-label').textContent = `${viewMonth + 1}月`;
+
+  const grid = document.getElementById('cal-grid');
+  while (grid.children.length > 7) grid.removeChild(grid.lastChild);
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day empty';
+    grid.appendChild(el);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const el = document.createElement('div');
+    const dow = new Date(viewYear, viewMonth, d).getDay();
+    let cls = 'cal-day';
+    if (dow === 0) cls += ' sun';
+    if (dow === 6) cls += ' sat';
+    if (viewYear === today.getFullYear() && viewMonth === today.getMonth() && d === today.getDate()) cls += ' today';
+    if (selectedDate && selectedDate.getFullYear() === viewYear && selectedDate.getMonth() === viewMonth && selectedDate.getDate() === d) cls += ' selected';
+    el.className = cls;
+    el.textContent = d;
+    el.addEventListener('click', () => {
+      selectedDate = new Date(viewYear, viewMonth, d);
+      renderCalendar();
+      update();
+    });
+    grid.appendChild(el);
+  }
+}
+
+document.getElementById('prev-month').addEventListener('click', () => {
+  viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+  yearPickerOpen = false; document.getElementById('year-picker').classList.remove('visible');
+  renderCalendar();
+});
+document.getElementById('next-month').addEventListener('click', () => {
+  viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+  yearPickerOpen = false; document.getElementById('year-picker').classList.remove('visible');
+  renderCalendar();
+});
+
+// ── Text date input ──
+function onDateTextInput(inp) {
+  // Auto-insert slashes
+  let v = inp.value.replace(/[^0-9\/\-]/g, '');
+  // Convert hyphens to slashes
+  v = v.replace(/-/g, '/');
+  // Auto-add slashes at positions 4 and 7
+  if (v.length === 4 && !v.includes('/')) v += '/';
+  if (v.length === 7 && v.split('/').length === 2) v += '/';
+  inp.value = v;
+
+  const errEl = document.getElementById('date-text-error');
+  const parsed = parseTextDate(v);
+  if (v.length === 0) {
+    inp.className = 'date-text-input';
+    errEl.classList.remove('visible');
+    selectedDate = null;
+    update();
+  } else if (parsed) {
+    inp.className = 'date-text-input ok';
+    errEl.classList.remove('visible');
+    selectedDate = parsed;
+    // Sync calendar view
+    viewYear = parsed.getFullYear();
+    viewMonth = parsed.getMonth();
+    update();
+  } else if (v.length >= 8) {
+    inp.className = 'date-text-input error';
+    errEl.textContent = '日付の形式が正しくありません（例：2025/06/20）';
+    errEl.classList.add('visible');
+    selectedDate = null;
+    update();
+  } else {
+    inp.className = 'date-text-input';
+    errEl.classList.remove('visible');
+  }
+}
+
+function parseTextDate(s) {
+  const m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (!m) return null;
+  const y = parseInt(m[1]), mo = parseInt(m[2]) - 1, d = parseInt(m[3]);
+  if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+  const dt = new Date(y, mo, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
+  return dt;
+}
+
+// ── Hours ──
+function setHours(h) { document.getElementById('hours-input').value = h; update(); }
+document.getElementById('hours-input').addEventListener('input', update);
+
+// ── Date helpers ──
+function calcStart(pickupDate, hours) {
+  const pickup = new Date(pickupDate.getFullYear(), pickupDate.getMonth(), pickupDate.getDate(), PICKUP_HOUR, 0, 0);
+  return new Date(pickup.getTime() - hours * 3600 * 1000);
+}
+function fmtDate(dt) {
+  return `${dt.getFullYear()}/${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} (${WEEKDAYS[dt.getDay()]})`;
+}
+function fmtDateInput(dt) {
+  return `${dt.getFullYear()}/${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}`;
+}
+function fmtTime(dt) { return `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`; }
+function fmtDays(h) {
+  const d = Math.floor(h / 24), r = h % 24;
+  if (d === 0) return `${r}時間`;
+  if (r === 0) return `${d}日`;
+  return `${d}日${r}h`;
+}
+
+// ── Update ──
+function update() {
+  const hoursVal = parseInt(document.getElementById('hours-input').value);
+  const hasDate = selectedDate !== null;
+  const hasHours = !isNaN(hoursVal) && hoursVal > 0;
+  const rd = document.getElementById('result-display');
+
+  if (hasDate && hasHours) {
+    const start = calcStart(selectedDate, hoursVal);
+    rd.innerHTML = `
+      <div class="result-date-big">
+        <div class="label">保存開始日時</div>
+        <div class="date-val">${fmtDate(start)}</div>
+        <div class="time-val">${fmtTime(start)}</div>
+      </div>
+      <div class="result-confirm">取り出し：${fmtDate(selectedDate)} 09:00<br>保存時間：${hoursVal.toLocaleString()}時間（${fmtDays(hoursVal)}）</div>`;
+  } else if (hasDate) {
+    rd.innerHTML = `<p class="placeholder-msg">保存時間を入力してください</p>`;
+  } else {
+    rd.innerHTML = `<p class="placeholder-msg">取り出し日と保存時間を入力すると<br>保存開始日時が表示されます</p>`;
+  }
+  renderTable(hasDate ? selectedDate : null);
+}
+
+// ── Table ──
+function renderTable(pickupDate) {
+  const container = document.getElementById('table-container');
+  const status = document.getElementById('table-status');
+  if (!pickupDate) {
+    container.className = 'no-date-msg';
+    container.innerHTML = '📅 取り出し日を入力すると<br>1〜2000時間の保存開始日時一覧が表示されます';
+    status.textContent = '取り出し日を選んでください';
+    return;
+  }
+  status.textContent = `取り出し日：${fmtDate(pickupDate)} 09:00 / 全 2000 行`;
+  container.className = '';
+  const rows = [];
+  for (let h = 1; h <= 2000; h++) {
+    const start = calcStart(pickupDate, h);
+    const isMilestone = MILESTONES.has(h);
+    rows.push(`<tr class="${isMilestone ? 'milestone' : ''}">
+      <td class="hours-cell">${h.toLocaleString()}${isMilestone ? '<span class="milestone-tag">◆</span>' : ''}</td>
+      <td class="days-cell">${fmtDays(h)}</td>
+      <td class="start-date">${fmtDate(start)}</td>
+      <td class="start-time">${fmtTime(start)}</td>
+    </tr>`);
+  }
+  container.innerHTML = `<table>
+    <thead><tr><th>保存時間</th><th>日数換算</th><th>保存開始日</th><th>開始時刻</th></tr></thead>
+    <tbody>${rows.join('')}</tbody>
+  </table>`;
+}
+
+// ── Init ──
+renderCalendar();
+update();
+</script>
+</body>
+</html>
